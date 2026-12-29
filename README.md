@@ -21,7 +21,8 @@ Each stage adds one capability. Finish its exit check before moving on.
 
 ## Ground rules
 
-- You approve specs, plans and merges; the agent does the drafting and building.
+- You approve specs, and any plan or PR that touches a file in
+  `.github/CODEOWNERS`. Other changes can proceed and merge once checks pass.
 - Every change starts from a spec or an issue.
 - When the agent gets something wrong twice, fix the instructions, not just the code.
 
