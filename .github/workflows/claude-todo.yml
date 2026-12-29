@@ -5,14 +5,14 @@ on:
     types: [status_changed]
 
 jobs:
-  plan:
+  work:
     # "planned" is the category of the Todo status. The manual label opts out.
     if: >-
       github.event.status.category == 'planned' &&
       github.event.issue.state == 'open' &&
       !contains(github.event.issue.labels.*.name, 'manual')
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     concurrency:
       group: claude-todo-${{ github.event.issue.number }}
     permissions:
@@ -47,13 +47,24 @@ jobs:
           prompt: |
             Issue #${{ github.event.issue.number }} in ${{ github.repository }} is ready to be worked on.
             Read it with `gh issue view ${{ github.event.issue.number }} --comments` and follow CLAUDE.md.
-            Post a short plan as a comment with `gh issue comment ${{ github.event.issue.number }}`, then stop.
-            Do not edit files, commit or push.
-            End the comment by asking for a reply that mentions Claude to approve it,
-            without writing the at-sign mention yourself.
+            Post a short plan, listing the files you expect to change, with
+            `gh issue comment ${{ github.event.issue.number }}`.
+
+            If any of those files is matched by .github/CODEOWNERS, or you are
+            unsure, stop there. End the comment by asking for a reply that
+            mentions Claude to approve it, without writing the at-sign mention
+            yourself.
+
+            Otherwise continue without waiting: create a branch named
+            claude/issue-${{ github.event.issue.number }}-<short-name>, write a failing test, implement,
+            run scripts/check.sh until it passes, commit, push and open a pull
+            request to main whose body says Closes #${{ github.event.issue.number }}. If you find you need a
+            file matched by CODEOWNERS, do not change it: comment and stop.
+            Never merge or approve a pull request.
           claude_args: |
-            --max-turns 15
-            --allowedTools "Bash(gh issue view ${{ github.event.issue.number }}:*),Bash(gh issue comment ${{ github.event.issue.number }}:*)"
+            --max-turns 40
+            --allowedTools "Edit,Write,Bash(gh issue view ${{ github.event.issue.number }}:*),Bash(gh issue comment ${{ github.event.issue.number }}:*),Bash(git status:*),Bash(git diff:*),Bash(git switch:*),Bash(git add:*),Bash(git commit:*),Bash(git push origin claude/:*),Bash(git push -u origin claude/:*),Bash(scripts/check.sh),Bash(uv run ruff format:*),Bash(gh pr create:*),Bash(gh pr list:*)"
+            --disallowedTools "Bash(gh pr merge:*)"
 
       - name: Report a failed run
         if: failure() || cancelled()

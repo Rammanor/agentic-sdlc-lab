@@ -1,0 +1,21 @@
+# Changes to these need the owner's approval. Everything else can merge on a
+# passing check. Also read by the unattended agent to decide whether to wait.
+
+# What runs, and what gets checked
+/.github/       @Rammanor
+/scripts/       @Rammanor
+.claude/        @Rammanor
+pytest.ini      @Rammanor
+ruff.toml       @Rammanor
+.ruff.toml      @Rammanor
+mypy.ini        @Rammanor
+
+# What the agent is told to do
+CLAUDE.md       @Rammanor
+/docs/specs/    @Rammanor
+
+# Dependencies, and what runs on the owner's machine
+/pyproject.toml @Rammanor
+/uv.lock        @Rammanor
+/Dockerfile     @Rammanor
+/compose.yaml   @Rammanor
