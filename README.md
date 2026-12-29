@@ -34,3 +34,19 @@ uv sync                             # install dependencies
 uv run uvicorn app.main:app         # run, then open http://127.0.0.1:8000/docs
 scripts/check.sh                    # lint, formatting, types and tests
 ```
+
+## Release and operate
+
+The app runs in Docker on your machine at http://127.0.0.1:8000. These commands
+need Docker, and `sudo` unless your user may use it.
+
+```sh
+git tag v0.1.0 && git push origin v0.1.0     # tag a release on an up-to-date main
+scripts/deploy.sh v0.1.0                     # deploy it
+curl http://127.0.0.1:8000/health            # shows the running version
+sudo docker compose logs --tail 100          # requests and errors
+```
+
+To roll back, deploy the previous tag: `scripts/deploy.sh <previous tag>`.
+Tasks stay in the `tasks-data` volume across releases. `docker compose down -v`
+deletes that volume and every task.

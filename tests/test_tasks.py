@@ -224,3 +224,15 @@ def test_routes_document_the_422_response(client):
 
     assert "422" in paths["/tasks/{task_id}/complete"]["post"]["responses"]
     assert "422" in paths["/tasks/{task_id}"]["delete"]["responses"]
+
+
+@pytest.mark.parametrize(("env", "version"), [("v1.2.3", "v1.2.3"), (None, "dev")])
+def test_health_reports_the_running_version(client, monkeypatch, env, version):
+    if env is None:
+        monkeypatch.delenv("APP_VERSION", raising=False)
+    else:
+        monkeypatch.setenv("APP_VERSION", env)
+
+    response = client.get("/health")
+
+    assert response.json() == {"status": "ok", "version": version}

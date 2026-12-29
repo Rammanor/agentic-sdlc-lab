@@ -1,4 +1,5 @@
 import logging
+import os
 import sys
 from collections.abc import Awaitable, Callable
 from contextlib import asynccontextmanager
@@ -101,4 +102,4 @@ def delete_task(task_id: TaskId) -> None:
 def health() -> dict[str, str]:
     if not db.check():
         raise HTTPException(status_code=503, detail="Database unavailable")
-    return {"status": "ok"}
+    return {"status": "ok", "version": os.environ.get("APP_VERSION", "dev")}
