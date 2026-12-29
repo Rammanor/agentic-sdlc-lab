@@ -112,3 +112,9 @@ def test_completing_a_task_leaves_the_others_open(client):
     client.post(f"/tasks/{first['id']}/complete")
 
     assert client.get("/tasks").json() == [{**first, "completed": True}, second]
+
+
+def test_complete_documents_the_404_response(client):
+    schema = client.get("/openapi.json").json()
+
+    assert "404" in schema["paths"]["/tasks/{task_id}/complete"]["post"]["responses"]

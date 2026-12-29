@@ -40,7 +40,9 @@ def list_tasks() -> list[Task]:
     return [Task.model_validate(row) for row in db.list_tasks()]
 
 
-@app.post("/tasks/{task_id}/complete")
+@app.post(
+    "/tasks/{task_id}/complete", responses={404: {"description": "Task not found"}}
+)
 def complete_task(task_id: int) -> Task:
     row = db.complete_task(task_id)
     if row is None:
