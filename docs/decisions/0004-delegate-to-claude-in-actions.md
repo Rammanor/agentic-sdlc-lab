@@ -22,3 +22,10 @@ Review only on request (`@claude`): relies on remembering to ask.
 ## Consequences
 `scripts/check.sh` runs code from the branch in a job that holds the token,
 so only trigger the agent on content you have read.
+
+## Update (2026-12-29): the agent opens pull requests
+The agent now opens its own PR, and `gh pr merge` is blocked. Because a
+command block is not a boundary, a second ruleset on `main` requires one
+approval. Repository admins can bypass that ruleset when merging a PR, since
+they cannot approve their own. The first ruleset (PR, passing check, resolved
+threads) has no bypass.
