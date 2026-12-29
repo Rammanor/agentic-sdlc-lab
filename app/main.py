@@ -1,6 +1,6 @@
 from contextlib import asynccontextmanager
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import FastAPI, HTTPException, Path
 from pydantic import BaseModel, StringConstraints
@@ -22,7 +22,7 @@ app = FastAPI(title="Task tracker", lifespan=lifespan)
 # minus sign followed by digits without a leading zero is a valid id.
 TaskId = Annotated[str, Path(pattern=r"^(0|-?[1-9][0-9]*)$")]
 
-INVALID_ID = {422: {"description": "Invalid task id"}}
+INVALID_ID: dict[int | str, dict[str, Any]] = {422: {"description": "Invalid task id"}}
 
 
 class NewTask(BaseModel):
