@@ -32,8 +32,5 @@ Requires [uv](https://docs.astral.sh/uv/).
 ```sh
 uv sync                             # install dependencies
 uv run uvicorn app.main:app         # run, then open http://127.0.0.1:8000/docs
-uv run pytest                       # tests
-uv run ruff check                   # lint
-uv run ruff format --check          # formatting
-uv run mypy app tests               # types
+scripts/check.sh                    # lint, formatting, types and tests
 ```
