@@ -2,7 +2,7 @@ from contextlib import asynccontextmanager
 from datetime import datetime
 from typing import Annotated
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, StringConstraints
 
 from app import db
@@ -38,3 +38,13 @@ def add_task(new_task: NewTask) -> Task:
 @app.get("/tasks")
 def list_tasks() -> list[Task]:
     return [Task.model_validate(row) for row in db.list_tasks()]
+
+
+@app.post(
+    "/tasks/{task_id}/complete", responses={404: {"description": "Task not found"}}
+)
+def complete_task(task_id: int) -> Task:
+    row = db.complete_task(task_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="Task not found")
+    return Task.model_validate(row)

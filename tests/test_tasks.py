@@ -75,3 +75,46 @@ def test_tasks_survive_a_restart():
 
     with TestClient(app) as client:
         assert client.get("/tasks").json() == [task]
+
+
+def test_complete_marks_the_task_completed(client):
+    task = client.post("/tasks", json={"title": "Buy milk"}).json()
+
+    response = client.post(f"/tasks/{task['id']}/complete")
+
+    assert response.status_code == 200
+    assert response.json() == {**task, "completed": True}
+    assert client.get("/tasks").json() == [{**task, "completed": True}]
+
+
+def test_completing_twice_gives_the_same_result(client):
+    task = client.post("/tasks", json={"title": "Buy milk"}).json()
+
+    first = client.post(f"/tasks/{task['id']}/complete")
+    second = client.post(f"/tasks/{task['id']}/complete")
+
+    assert second.status_code == 200
+    assert second.json() == first.json()
+
+
+@pytest.mark.parametrize("task_id", [999, 0, -1, 2**63, -(2**63) - 1])
+def test_completing_an_unknown_task_returns_404(client, task_id):
+    response = client.post(f"/tasks/{task_id}/complete")
+
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Task not found"}
+
+
+def test_completing_a_task_leaves_the_others_open(client):
+    first = client.post("/tasks", json={"title": "First"}).json()
+    second = client.post("/tasks", json={"title": "Second"}).json()
+
+    client.post(f"/tasks/{first['id']}/complete")
+
+    assert client.get("/tasks").json() == [{**first, "completed": True}, second]
+
+
+def test_complete_documents_the_404_response(client):
+    schema = client.get("/openapi.json").json()
+
+    assert "404" in schema["paths"]["/tasks/{task_id}/complete"]["post"]["responses"]

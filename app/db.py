@@ -41,3 +41,16 @@ def list_tasks() -> list[dict]:
     with connect() as connection:
         rows = connection.execute("SELECT * FROM tasks ORDER BY id").fetchall()
     return [dict(row) for row in rows]
+
+
+def complete_task(task_id: int) -> dict | None:
+    """Mark a task completed, or return None if there is no such task."""
+    with connect() as connection:
+        try:
+            row = connection.execute(
+                "UPDATE tasks SET completed = 1 WHERE id = ? RETURNING *",
+                (task_id,),
+            ).fetchone()
+        except OverflowError:  # too large for SQLite, so no task has this id
+            return None
+    return dict(row) if row else None
