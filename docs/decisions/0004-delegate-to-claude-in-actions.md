@@ -12,9 +12,12 @@ subscription token stored as a repository secret. Keep the action's default
 that only users with write access can trigger it. Allow `scripts/check.sh`,
 with at most 30 turns and 15 minutes per run. A human reviews and merges.
 
+Update (2026-12-29): PRs that change code, tests, scripts or workflows are
+also reviewed automatically, after one agent run had been observed. The review
+only comments; it is not a required check.
+
 ## Alternatives
-Automatic review of every PR: left out for now, to judge one agent's
-behavior and cost first.
+Review only on request (`@claude`): relies on remembering to ask.
 
 ## Consequences
 `scripts/check.sh` runs code from the branch in a job that holds the token,
