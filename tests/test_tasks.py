@@ -186,6 +186,18 @@ def test_deleting_with_a_non_integer_id_returns_422(client, task_id):
     assert len(client.get("/tasks").json()) == 1
 
 
+@pytest.mark.parametrize("task_id", ["1" * 20, "1" * 5000, "-" + "1" * 5000])
+def test_over_long_ids_return_422_not_500(client, task_id):
+    # int() raises ValueError above 4300 digits, which would surface as a 500.
+    assert client.post(f"/tasks/{task_id}/complete").status_code == 422
+    assert client.delete(f"/tasks/{task_id}").status_code == 422
+
+
+def test_ids_up_to_19_digits_still_return_404(client):
+    assert client.post(f"/tasks/{'9' * 19}/complete").status_code == 404
+    assert client.delete(f"/tasks/{'9' * 19}").status_code == 404
+
+
 def test_plain_integer_ids_still_work(client):
     task = client.post("/tasks", json={"title": "Buy milk"}).json()
 

@@ -19,8 +19,9 @@ app = FastAPI(title="Task tracker", lifespan=lifespan)
 
 # Pydantic's int parsing accepts "1_0", "1.0" and "+1", so take the id as a
 # string, check its shape, and convert it afterwards. Only "0" or an optional
-# minus sign followed by digits without a leading zero is a valid id.
-TaskId = Annotated[str, Path(pattern=r"^(0|-?[1-9][0-9]*)$")]
+# minus sign followed by up to 19 digits without a leading zero is a valid id.
+# The cap keeps int() under Python's 4300-digit string limit (else a 500).
+TaskId = Annotated[str, Path(pattern=r"^(0|-?[1-9][0-9]{0,18})$")]
 
 INVALID_ID: dict[int | str, dict[str, Any]] = {422: {"description": "Invalid task id"}}
 
