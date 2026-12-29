@@ -27,9 +27,20 @@ Tasks are still there after the app restarts.
 - Python 3.12, FastAPI, SQLite; tests with pytest, lint with ruff.
 - Runs on the local machine only, so there is no login.
 
+## Deployment
+Added for stage 8 (approved 2026-12-29).
+
+- The app runs in Docker on the user's machine and is reachable only from that
+  machine, at `127.0.0.1:8000`, because it has no login.
+- Tasks survive restarts and upgrades.
+- It restarts automatically after a crash and when Docker starts.
+- `GET /health` returns 200 when the app can read its database, otherwise 503.
+- Logs show each request and any error.
+- The running version can be identified, and the previous one restored.
+
 ## Out of scope
 Multiple users, editing titles, un-completing, due dates, priorities, tags,
-search, filtering and deployment (stage 8 will revisit this).
+search, filtering, remote access and cloud hosting.
 
 ## Confirmed decisions
 1. The interface is an HTTP API only, used through FastAPI's `/docs` page. No custom web page or CLI.
