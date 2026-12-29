@@ -1,8 +1,11 @@
+import logging
+import sys
+from collections.abc import Awaitable, Callable
 from contextlib import asynccontextmanager
 from datetime import datetime
 from typing import Annotated, Any
 
-from fastapi import FastAPI, HTTPException, Path
+from fastapi import FastAPI, HTTPException, Path, Request, Response
 from pydantic import BaseModel, StringConstraints
 
 from app import db
@@ -15,6 +18,27 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Task tracker", lifespan=lifespan)
+
+# Log to stdout so `docker compose logs` shows requests and errors.
+access_log = logging.getLogger("app.access")
+if not access_log.handlers:
+    _handler = logging.StreamHandler(sys.stdout)
+    _handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
+    access_log.addHandler(_handler)
+    access_log.setLevel(logging.INFO)
+
+
+@app.middleware("http")
+async def log_requests(
+    request: Request, call_next: Callable[[Request], Awaitable[Response]]
+) -> Response:
+    try:
+        response = await call_next(request)
+    except Exception:
+        access_log.exception("%s %s 500", request.method, request.url.path)
+        raise
+    access_log.info("%s %s %d", request.method, request.url.path, response.status_code)
+    return response
 
 
 # Pydantic's int parsing accepts "1_0", "1.0" and "+1", so take the id as a
@@ -68,3 +92,13 @@ def complete_task(task_id: TaskId) -> Task:
 def delete_task(task_id: TaskId) -> None:
     if not db.delete_task(int(task_id)):
         raise HTTPException(status_code=404, detail="Task not found")
+
+
+@app.get(
+    "/health",
+    responses={503: {"description": "The database cannot be read"}},
+)
+def health() -> dict[str, str]:
+    if not db.check():
+        raise HTTPException(status_code=503, detail="Database unavailable")
+    return {"status": "ok"}

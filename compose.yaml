@@ -1,0 +1,14 @@
+services:
+  app:
+    build: .
+    ports:
+      # Loopback only: the app has no login, so other machines must not reach it.
+      - "127.0.0.1:8000:8000"
+    environment:
+      TASKS_DB: /data/tasks.db
+    volumes:
+      - tasks-data:/data
+    restart: unless-stopped
+
+volumes:
+  tasks-data:

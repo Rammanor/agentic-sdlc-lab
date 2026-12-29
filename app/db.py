@@ -64,3 +64,13 @@ def delete_task(task_id: int) -> bool:
         except OverflowError:  # too large for SQLite, so no task has this id
             return False
     return cursor.rowcount > 0
+
+
+def check() -> bool:
+    """Return True if the database can be opened and read."""
+    try:
+        with connect() as connection:
+            connection.execute("SELECT count(*) FROM sqlite_master").fetchone()
+    except sqlite3.Error:
+        return False
+    return True
