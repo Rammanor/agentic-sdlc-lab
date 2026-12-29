@@ -25,6 +25,15 @@ Each stage adds one capability. Finish its exit check before moving on.
 - Every change starts from a spec or an issue.
 - When the agent gets something wrong twice, fix the instructions, not just the code.
 
+## Delegating issues to the agent
+
+Moving an issue to Todo starts the agent. It posts a plan and stops; reply with
+a comment that mentions `@claude` to approve it.
+
+Issues labelled `manual` are not picked up by the agent. An explicit `@claude`
+mention in a comment still works on them. See
+[decision 0006](docs/decisions/0006-start-agent-from-issue-status.md).
+
 ## Development
 
 Requires [uv](https://docs.astral.sh/uv/).
