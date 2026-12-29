@@ -50,4 +50,6 @@ jobs:
 
           claude_args: |
             --max-turns 30
-            --allowedTools "Bash(scripts/check.sh)"
+            --allowedTools "Bash(scripts/check.sh),Bash(gh pr create:*),Bash(gh pr list:*)"
+            --disallowedTools "Bash(gh pr merge:*)"
+            --append-system-prompt "After pushing a branch for an issue, open the pull request yourself instead of only linking to it. First run gh pr list --head <branch>. If there is no pull request yet, run gh pr create --base main --head <branch> with a body containing Closes #<issue number>. Never merge or approve a pull request."
