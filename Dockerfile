@@ -19,6 +19,10 @@ COPY app ./app
 RUN useradd --system --uid 10001 app && mkdir /data && chown app /data
 USER app
 
+# Set at build time; reported by /health.
+ARG VERSION=dev
+ENV APP_VERSION=$VERSION
+
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
     CMD ["/srv/.venv/bin/python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]

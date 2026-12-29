@@ -17,3 +17,4 @@ jobs:
           python-version: "3.12"
       - run: uv sync --locked
       - run: scripts/check.sh
+      - run: docker compose build

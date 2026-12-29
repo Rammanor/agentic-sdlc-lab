@@ -1,6 +1,10 @@
 services:
   app:
-    build: .
+    image: agentic-sdlc-lab:${APP_VERSION:-dev}
+    build:
+      context: .
+      args:
+        VERSION: ${APP_VERSION:-dev}
     ports:
       # Loopback only: the app has no login, so other machines must not reach it.
       - "127.0.0.1:8000:8000"
