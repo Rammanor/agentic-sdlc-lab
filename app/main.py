@@ -1,8 +1,8 @@
 from contextlib import asynccontextmanager
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Any
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Path
 from pydantic import BaseModel, StringConstraints
 
 from app import db
@@ -15,6 +15,15 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Task tracker", lifespan=lifespan)
+
+
+# Pydantic's int parsing accepts "1_0", "1.0" and "+1", so take the id as a
+# string, check its shape, and convert it afterwards. Only "0" or an optional
+# minus sign followed by up to 19 digits without a leading zero is a valid id.
+# The cap keeps int() under Python's 4300-digit string limit (else a 500).
+TaskId = Annotated[str, Path(pattern=r"^(0|-?[1-9][0-9]{0,18})$")]
+
+INVALID_ID: dict[int | str, dict[str, Any]] = {422: {"description": "Invalid task id"}}
 
 
 class NewTask(BaseModel):
@@ -41,10 +50,11 @@ def list_tasks() -> list[Task]:
 
 
 @app.post(
-    "/tasks/{task_id}/complete", responses={404: {"description": "Task not found"}}
+    "/tasks/{task_id}/complete",
+    responses={404: {"description": "Task not found"}, **INVALID_ID},
 )
-def complete_task(task_id: int) -> Task:
-    row = db.complete_task(task_id)
+def complete_task(task_id: TaskId) -> Task:
+    row = db.complete_task(int(task_id))
     if row is None:
         raise HTTPException(status_code=404, detail="Task not found")
     return Task.model_validate(row)
@@ -53,8 +63,8 @@ def complete_task(task_id: int) -> Task:
 @app.delete(
     "/tasks/{task_id}",
     status_code=204,
-    responses={404: {"description": "Task not found"}},
+    responses={404: {"description": "Task not found"}, **INVALID_ID},
 )
-def delete_task(task_id: int) -> None:
-    if not db.delete_task(task_id):
+def delete_task(task_id: TaskId) -> None:
+    if not db.delete_task(int(task_id)):
         raise HTTPException(status_code=404, detail="Task not found")

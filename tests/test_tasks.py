@@ -161,3 +161,52 @@ def test_delete_documents_the_404_response(client):
     schema = client.get("/openapi.json").json()
 
     assert "404" in schema["paths"]["/tasks/{task_id}"]["delete"]["responses"]
+
+
+BAD_IDS = ["1_0", "1.0", "+1", "%201", "01", "-01", "-0", "1e0", "0x1", "１"]
+
+
+@pytest.mark.parametrize("task_id", BAD_IDS)
+def test_completing_with_a_non_integer_id_returns_422(client, task_id):
+    client.post("/tasks", json={"title": "Buy milk"})
+
+    response = client.post(f"/tasks/{task_id}/complete")
+
+    assert response.status_code == 422
+    assert client.get("/tasks").json()[0]["completed"] is False
+
+
+@pytest.mark.parametrize("task_id", BAD_IDS)
+def test_deleting_with_a_non_integer_id_returns_422(client, task_id):
+    client.post("/tasks", json={"title": "Buy milk"})
+
+    response = client.delete(f"/tasks/{task_id}")
+
+    assert response.status_code == 422
+    assert len(client.get("/tasks").json()) == 1
+
+
+@pytest.mark.parametrize("task_id", ["1" * 20, "1" * 5000, "-" + "1" * 5000])
+def test_over_long_ids_return_422_not_500(client, task_id):
+    # int() raises ValueError above 4300 digits, which would surface as a 500.
+    assert client.post(f"/tasks/{task_id}/complete").status_code == 422
+    assert client.delete(f"/tasks/{task_id}").status_code == 422
+
+
+def test_ids_up_to_19_digits_still_return_404(client):
+    assert client.post(f"/tasks/{'9' * 19}/complete").status_code == 404
+    assert client.delete(f"/tasks/{'9' * 19}").status_code == 404
+
+
+def test_plain_integer_ids_still_work(client):
+    task = client.post("/tasks", json={"title": "Buy milk"}).json()
+
+    assert client.post(f"/tasks/{task['id']}/complete").status_code == 200
+    assert client.delete(f"/tasks/{task['id']}").status_code == 204
+
+
+def test_routes_document_the_422_response(client):
+    paths = client.get("/openapi.json").json()["paths"]
+
+    assert "422" in paths["/tasks/{task_id}/complete"]["post"]["responses"]
+    assert "422" in paths["/tasks/{task_id}"]["delete"]["responses"]
