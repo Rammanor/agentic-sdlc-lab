@@ -12,3 +12,4 @@ Python 3.12, FastAPI, SQLite, pytest, ruff.
 - Write a failing test before the implementation.
 - One branch and one small PR per change. Never push to main or merge.
 - Record significant design choices in docs/decisions/.
+- Document every error response a route can return (`responses=` in the decorator).
