@@ -118,3 +118,46 @@ def test_complete_documents_the_404_response(client):
     schema = client.get("/openapi.json").json()
 
     assert "404" in schema["paths"]["/tasks/{task_id}/complete"]["post"]["responses"]
+
+
+def test_delete_removes_only_that_task(client):
+    first = client.post("/tasks", json={"title": "First"}).json()
+    second = client.post("/tasks", json={"title": "Second"}).json()
+
+    response = client.delete(f"/tasks/{first['id']}")
+
+    assert response.status_code == 204
+    assert response.content == b""
+    assert client.get("/tasks").json() == [second]
+
+
+@pytest.mark.parametrize("task_id", [999, 0, -1, 2**63, -(2**63) - 1])
+def test_deleting_an_unknown_task_returns_404(client, task_id):
+    response = client.delete(f"/tasks/{task_id}")
+
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Task not found"}
+
+
+def test_deleting_twice_returns_404(client):
+    task = client.post("/tasks", json={"title": "Buy milk"}).json()
+    client.delete(f"/tasks/{task['id']}")
+
+    response = client.delete(f"/tasks/{task['id']}")
+
+    assert response.status_code == 404
+
+
+def test_deleted_ids_are_not_reused(client):
+    task = client.post("/tasks", json={"title": "First"}).json()
+    client.delete(f"/tasks/{task['id']}")
+
+    new_task = client.post("/tasks", json={"title": "Second"}).json()
+
+    assert new_task["id"] > task["id"]
+
+
+def test_delete_documents_the_404_response(client):
+    schema = client.get("/openapi.json").json()
+
+    assert "404" in schema["paths"]["/tasks/{task_id}"]["delete"]["responses"]

@@ -54,3 +54,13 @@ def complete_task(task_id: int) -> dict | None:
         except OverflowError:  # too large for SQLite, so no task has this id
             return None
     return dict(row) if row else None
+
+
+def delete_task(task_id: int) -> bool:
+    """Delete a task, returning False if there is no such task."""
+    with connect() as connection:
+        try:
+            cursor = connection.execute("DELETE FROM tasks WHERE id = ?", (task_id,))
+        except OverflowError:  # too large for SQLite, so no task has this id
+            return False
+    return cursor.rowcount > 0
