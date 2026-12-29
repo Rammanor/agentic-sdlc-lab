@@ -24,3 +24,15 @@ Each stage adds one capability. Finish its exit check before moving on.
 - You approve specs, plans and merges; the agent does the drafting and building.
 - Every change starts from a spec or an issue.
 - When the agent gets something wrong twice, fix the instructions, not just the code.
+
+## Development
+
+Requires [uv](https://docs.astral.sh/uv/).
+
+```sh
+uv sync                             # install dependencies
+uv run uvicorn app.main:app         # run, then open http://127.0.0.1:8000/docs
+uv run pytest                       # tests
+uv run ruff check                   # lint
+uv run ruff format --check          # formatting
+```
