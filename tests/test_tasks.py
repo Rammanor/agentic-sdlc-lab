@@ -97,7 +97,7 @@ def test_completing_twice_gives_the_same_result(client):
     assert second.json() == first.json()
 
 
-@pytest.mark.parametrize("task_id", [999, 0, -1, 2**63, -(2**63) - 1])
+@pytest.mark.parametrize("task_id", [999, 2**63, 10**19 - 1])
 def test_completing_an_unknown_task_returns_404(client, task_id):
     response = client.post(f"/tasks/{task_id}/complete")
 
@@ -131,7 +131,7 @@ def test_delete_removes_only_that_task(client):
     assert client.get("/tasks").json() == [second]
 
 
-@pytest.mark.parametrize("task_id", [999, 0, -1, 2**63, -(2**63) - 1])
+@pytest.mark.parametrize("task_id", [999, 2**63, 10**19 - 1])
 def test_deleting_an_unknown_task_returns_404(client, task_id):
     response = client.delete(f"/tasks/{task_id}")
 
@@ -163,7 +163,21 @@ def test_delete_documents_the_404_response(client):
     assert "404" in schema["paths"]["/tasks/{task_id}"]["delete"]["responses"]
 
 
-BAD_IDS = ["1_0", "1.0", "+1", "%201", "01", "-01", "-0", "1e0", "0x1", "１"]
+BAD_IDS = [
+    "0",
+    "-1",
+    str(-(2**63) - 1),
+    "1_0",
+    "1.0",
+    "+1",
+    "%201",
+    "01",
+    "-01",
+    "-0",
+    "1e0",
+    "0x1",
+    "１",
+]
 
 
 @pytest.mark.parametrize("task_id", BAD_IDS)
