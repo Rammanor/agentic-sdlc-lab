@@ -32,9 +32,9 @@ class Task(BaseModel):
 
 @app.post("/tasks", status_code=201)
 def add_task(new_task: NewTask) -> Task:
-    return db.add_task(new_task.title)
+    return Task.model_validate(db.add_task(new_task.title))
 
 
 @app.get("/tasks")
 def list_tasks() -> list[Task]:
-    return db.list_tasks()
+    return [Task.model_validate(row) for row in db.list_tasks()]
