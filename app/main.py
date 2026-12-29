@@ -48,3 +48,13 @@ def complete_task(task_id: int) -> Task:
     if row is None:
         raise HTTPException(status_code=404, detail="Task not found")
     return Task.model_validate(row)
+
+
+@app.delete(
+    "/tasks/{task_id}",
+    status_code=204,
+    responses={404: {"description": "Task not found"}},
+)
+def delete_task(task_id: int) -> None:
+    if not db.delete_task(task_id):
+        raise HTTPException(status_code=404, detail="Task not found")
