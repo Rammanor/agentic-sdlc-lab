@@ -97,7 +97,7 @@ def test_completing_twice_gives_the_same_result(client):
     assert second.json() == first.json()
 
 
-@pytest.mark.parametrize("task_id", [999, 0, -1, 2**63])
+@pytest.mark.parametrize("task_id", [999, 0, -1, 2**63, -(2**63) - 1])
 def test_completing_an_unknown_task_returns_404(client, task_id):
     response = client.post(f"/tasks/{task_id}/complete")
 

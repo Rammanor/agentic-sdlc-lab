@@ -45,12 +45,12 @@ def list_tasks() -> list[dict]:
 
 def complete_task(task_id: int) -> dict | None:
     """Mark a task completed, or return None if there is no such task."""
-    # SQLite cannot bind larger integers, and ids start at 1.
-    if not 0 < task_id < 2**63:
-        return None
     with connect() as connection:
-        row = connection.execute(
-            "UPDATE tasks SET completed = 1 WHERE id = ? RETURNING *",
-            (task_id,),
-        ).fetchone()
+        try:
+            row = connection.execute(
+                "UPDATE tasks SET completed = 1 WHERE id = ? RETURNING *",
+                (task_id,),
+            ).fetchone()
+        except OverflowError:  # too large for SQLite, so no task has this id
+            return None
     return dict(row) if row else None
