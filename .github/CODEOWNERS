@@ -6,6 +6,7 @@
 /scripts/       @Rammanor
 .claude/        @Rammanor
 pytest.ini      @Rammanor
+conftest.py     @Rammanor
 ruff.toml       @Rammanor
 .ruff.toml      @Rammanor
 mypy.ini        @Rammanor
