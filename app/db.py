@@ -41,3 +41,16 @@ def list_tasks() -> list[dict]:
     with connect() as connection:
         rows = connection.execute("SELECT * FROM tasks ORDER BY id").fetchall()
     return [dict(row) for row in rows]
+
+
+def complete_task(task_id: int) -> dict | None:
+    """Mark a task completed, or return None if there is no such task."""
+    # SQLite cannot bind larger integers, and ids start at 1.
+    if not 0 < task_id < 2**63:
+        return None
+    with connect() as connection:
+        row = connection.execute(
+            "UPDATE tasks SET completed = 1 WHERE id = ? RETURNING *",
+            (task_id,),
+        ).fetchone()
+    return dict(row) if row else None
