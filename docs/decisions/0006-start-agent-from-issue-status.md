@@ -9,7 +9,8 @@ Moving an issue to Todo should start work without a comment.
 A separate workflow runs on `issues: status_changed`. It sets the status to
 In progress as a fixed step, then the agent posts a plan and stops. Approval
 goes through the existing `@claude` workflow. Each issue gets its own run;
-different issues run in parallel.
+different issues run in parallel. Issues labelled `manual` are skipped; an
+explicit `@claude` mention still works on them.
 
 ## Alternatives
 - Labels: an extra thing to manage beside the status.

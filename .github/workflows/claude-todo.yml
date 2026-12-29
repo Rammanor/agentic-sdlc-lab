@@ -6,8 +6,11 @@ on:
 
 jobs:
   plan:
-    # "planned" is the category of the Todo status.
-    if: github.event.status.category == 'planned' && github.event.issue.state == 'open'
+    # "planned" is the category of the Todo status. The manual label opts out.
+    if: >-
+      github.event.status.category == 'planned' &&
+      github.event.issue.state == 'open' &&
+      !contains(github.event.issue.labels.*.name, 'manual')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     concurrency:
