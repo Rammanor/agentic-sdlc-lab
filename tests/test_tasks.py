@@ -54,6 +54,52 @@ def test_invalid_title_is_rejected_and_not_saved(client, body):
     assert client.get("/tasks").json() == []
 
 
+@pytest.mark.parametrize(
+    "title",
+    [
+        "\u200b",  # zero-width space
+        " \u200b \u200b ",  # mixed with spaces
+        "\u200d\ufe0f",  # emoji joiner and variation selector, but no emoji
+        "\u2060\ufeff\u00ad",  # word joiner, byte order mark, soft hyphen
+        "\u202e",  # text direction override
+        "\x00",  # control character
+        "\u034f",  # combining grapheme joiner
+        "\u115f\u1160\u3164\uffa0",  # Hangul fillers
+        "\u17b4\u17b5",  # Khmer inherent vowels
+        "\u180b\u180f",  # Mongolian variation selectors
+        "\u2800",  # blank Braille pattern
+        "\U000e0100",  # supplementary variation selector
+    ],
+)
+def test_title_without_visible_characters_is_rejected_and_not_saved(client, title):
+    response = client.post("/tasks", json={"title": title})
+
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["loc"] == ["body", "title"]
+    assert client.get("/tasks").json() == []
+
+
+@pytest.mark.parametrize(
+    "title",
+    [
+        "\U0001f468\u200d\U0001f469\u200d\U0001f467",  # family emoji with joiners
+        "\u2764\ufe0f",  # red heart with a variation selector
+        "\u200bBuy milk\u200b",
+        "\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645",  # Persian, non-joiner
+        ".",
+        "\u0301",  # a lone accent is visible
+        "\U0010fffd",  # private use
+        "\U0001fae9",  # emoji newer than Python 3.12's Unicode data
+    ],
+)
+def test_title_with_a_visible_character_is_kept_unchanged(client, title):
+    response = client.post("/tasks", json={"title": title})
+
+    assert response.status_code == 201
+    assert response.json()["title"] == title
+    assert client.get("/tasks").json()[0]["title"] == title
+
+
 def test_list_is_empty_without_tasks(client):
     response = client.get("/tasks")
 
