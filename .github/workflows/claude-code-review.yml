@@ -57,13 +57,38 @@ jobs:
     needs: claude-review
     if: github.event.pull_request.user.login == 'claude[bot]' && !github.event.pull_request.draft
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: write
       pull-requests: write
-      # Without this, the merge leaves the PR's linked issue open.
       issues: write
     steps:
       - name: Switch auto-merge on
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh pr merge ${{ github.event.pull_request.number }} --repo "$GITHUB_REPOSITORY" --auto --merge
+
+      # A merge made with the workflow's token leaves linked issues open, and
+      # starts no workflow that could close them. So wait for it here. A PR that
+      # is still waiting for the owner after 10 minutes is left alone.
+      - name: Close the linked issues once merged
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          for _ in $(seq 60); do
+            state=$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json state --jq .state)
+            [ "$state" = OPEN ] || break
+            sleep 10
+          done
+          [ "$state" = MERGED ] || exit 0
+
+          issues=$(gh api graphql -F owner="${GITHUB_REPOSITORY%/*}" -F name="${GITHUB_REPOSITORY#*/}" -F pr="$PR" \
+            -f query='query($owner: String!, $name: String!, $pr: Int!) {
+              repository(owner: $owner, name: $name) { pullRequest(number: $pr) {
+                closingIssuesReferences(first: 10) { nodes { number state repository { nameWithOwner } } } } } }' \
+            --jq '.data.repository.pullRequest.closingIssuesReferences.nodes[]
+              | select(.state == "OPEN" and .repository.nameWithOwner == env.GITHUB_REPOSITORY) | .number')
+          for issue in $issues; do
+            gh issue close "$issue" --repo "$GITHUB_REPOSITORY" --comment "Closed by #$PR."
+          done
