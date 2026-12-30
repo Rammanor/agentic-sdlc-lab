@@ -12,7 +12,8 @@ def test_docs_page_is_served():
 def test_health_is_ok_when_database_is_readable(tmp_path, monkeypatch):
     monkeypatch.setenv("TASKS_DB", str(tmp_path / "tasks.db"))
 
-    response = TestClient(app).get("/health")
+    with TestClient(app) as client:
+        response = client.get("/health")
 
     assert response.status_code == 200
 
@@ -25,11 +26,21 @@ def test_health_is_unavailable_when_database_is_unreadable(tmp_path, monkeypatch
     assert response.status_code == 503
 
 
+def test_health_is_unavailable_when_tasks_table_is_missing(tmp_path, monkeypatch):
+    monkeypatch.setenv("TASKS_DB", str(tmp_path / "tasks.db"))
+
+    # Without "with", the app does not start up, so the table is never created.
+    response = TestClient(app).get("/health")
+
+    assert response.status_code == 503
+    assert response.json() == {"detail": "Database unavailable"}
+
+
 def test_each_request_is_logged(tmp_path, monkeypatch, caplog):
     monkeypatch.setenv("TASKS_DB", str(tmp_path / "tasks.db"))
 
-    with caplog.at_level("INFO", logger="app.access"):
-        TestClient(app).get("/health")
+    with caplog.at_level("INFO", logger="app.access"), TestClient(app) as client:
+        client.get("/health")
 
     assert "GET /health 200" in caplog.text
 
