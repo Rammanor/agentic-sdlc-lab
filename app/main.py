@@ -55,18 +55,28 @@ class NewTask(BaseModel):
     title: Annotated[
         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)
     ]
+    description: (
+        Annotated[str, StringConstraints(strip_whitespace=True, max_length=1000)] | None
+    ) = None
 
 
 class Task(BaseModel):
     id: int
     title: str
+    description: str | None
     completed: bool
     created_at: datetime
 
 
-@app.post("/tasks", status_code=201)
+@app.post(
+    "/tasks",
+    status_code=201,
+    responses={422: {"description": "Invalid title or description"}},
+)
 def add_task(new_task: NewTask) -> Task:
-    return Task.model_validate(db.add_task(new_task.title))
+    # A blank description is stored as NULL, the same as a missing one.
+    row = db.add_task(new_task.title, new_task.description or None)
+    return Task.model_validate(row)
 
 
 @app.get("/tasks")
