@@ -1,0 +1,32 @@
+name: Close issues after approval
+
+# A PR that waited for the owner merges once they approve. auto-merge did that,
+# so its linked issues have to be closed here.
+on:
+  pull_request_review:
+    types: [submitted]
+
+jobs:
+  close:
+    if: >-
+      github.event.review.state == 'approved' &&
+      github.event.review.user.login == github.repository_owner &&
+      github.event.pull_request.user.login == 'claude[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          sparse-checkout: scripts
+          persist-credentials: false
+
+      - name: Close the linked issues once merged
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/close_linked_issues.sh ${{ github.event.pull_request.number }}
