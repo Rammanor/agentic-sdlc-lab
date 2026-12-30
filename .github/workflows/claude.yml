@@ -49,6 +49,7 @@ jobs:
             actions: read
 
           claude_args: |
+            --model claude-sonnet-5-6 --effort medium
             --max-turns 30
             --allowedTools "Bash(scripts/check.sh),Bash(gh pr create:*),Bash(gh pr list:*)"
             --disallowedTools "Bash(gh pr merge:*)"
