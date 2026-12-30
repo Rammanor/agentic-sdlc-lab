@@ -39,6 +39,33 @@ Added for stage 8 (approved 2026-12-29).
 - Logs show each request and any error.
 - The running version can be identified, and the previous one restored.
 
+## Error reporting
+Added for issue #60.
+
+- An unexpected error (a 500) anywhere in the app is reported as a GitHub issue
+  in this repository. Invalid input, unknown ids and other 4xx responses are not
+  reported.
+- The issue is labelled `bug` and created with status Draft, so no agent acts on
+  it until the owner moves it. If an issue is not created as Draft, reporting
+  stops until the app restarts.
+- The repository is public. An issue holds only the exception type, the request
+  method and route template (`/tasks/{task_id}`, not the real path), the app
+  version and code locations (file, line, function). It never holds the
+  exception message, request body, query, headers or local variables. The full
+  traceback stays in the logs.
+- There is one open issue per distinct error (exception type and code location),
+  also across restarts. GitHub is contacted at most once per 10 minutes for the
+  same error.
+- At most 5 new issues are filed per hour.
+- Reporting happens in the background. A failure to report is logged and never
+  changes the response.
+- A token and the repository name come from environment variables. Without them
+  reporting is off, so tests and development file nothing.
+- The token is a fine-grained one, for this repository only, with Issues write
+  and an expiry date. The owner creates it. It is never committed, logged or
+  baked into the image.
+- `compose.yaml` and `scripts/deploy.sh` pass the variables to the app.
+
 ## Out of scope
 Multiple users, editing titles or descriptions, un-completing, due dates, priorities, tags,
 search, filtering, remote access and cloud hosting.

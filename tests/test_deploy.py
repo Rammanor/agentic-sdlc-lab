@@ -67,3 +67,28 @@ def test_refuses_anything_but_an_existing_tag(repo, args):
 
     assert result.returncode != 0
     assert not (repo.parent / "args").exists()
+
+
+def test_settings_reach_compose_as_a_file_not_on_the_command_line(repo):
+    (repo / ".env").write_text("ERROR_REPORT_TOKEN=secret-token\n")
+
+    result = deploy(repo, "v1.0.0")
+
+    assert result.returncode == 0, result.stderr
+    args = (repo.parent / "args").read_text()
+    assert f"--env-file {repo / '.env'} " in args
+    assert "secret-token" not in args + result.stdout + result.stderr
+
+
+def test_deploys_without_a_settings_file(repo):
+    result = deploy(repo, "v1.0.0")
+
+    assert result.returncode == 0, result.stderr
+    assert "--env-file" not in (repo.parent / "args").read_text()
+
+
+@pytest.mark.parametrize("name", ["ERROR_REPORT_TOKEN", "ERROR_REPORT_REPO"])
+def test_compose_passes_the_error_report_settings(name):
+    compose = (SCRIPT.parent.parent / "compose.yaml").read_text()
+
+    assert f"{name}: ${{{name}:-}}" in compose

@@ -15,8 +15,15 @@ release="$(mktemp -d)"
 trap 'rm -rf "$release"' EXIT
 git archive "refs/tags/$tag" | tar -x -C "$release"
 
+# Settings such as the error reporting token go in as a file, because sudo logs
+# its command line.
+env_file=()
+if [ -f .env ]; then
+  env_file=(--env-file "$PWD/.env")
+fi
+
 # A fixed project name keeps every release on the same data volume.
 sudo env APP_VERSION="$tag" docker compose --project-name agentic-sdlc-lab \
-  -f "$release/compose.yaml" up --detach --build --wait
+  "${env_file[@]}" -f "$release/compose.yaml" up --detach --build --wait
 
 echo "Deployed $tag"
