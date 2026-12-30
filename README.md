@@ -60,7 +60,7 @@ need Docker, and `sudo` unless your user may use it.
 ```sh
 git tag v0.1.0 && git push origin v0.1.0     # tag a release on an up-to-date main
 scripts/deploy.sh v0.1.0                     # deploy it
-curl http://127.0.0.1:8000/health            # shows the running version and task count
+curl http://127.0.0.1:8000/health            # shows the running version
 sudo docker compose logs --tail 100          # requests and errors
 ```
 
