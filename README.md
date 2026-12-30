@@ -26,14 +26,21 @@ Each stage adds one capability. Finish its exit check before moving on.
 - Every change starts from a spec or an issue.
 - When the agent gets something wrong twice, fix the instructions, not just the code.
 
-## Delegating issues to the agent
+## Delegating issues to the agents
 
-Moving an issue to Todo starts the agent. It posts a plan and stops; reply with
-a comment that mentions `@claude` to approve it.
+| Status | What happens |
+|--------|--------------|
+| Draft | Nothing. Write the issue here. |
+| Backlog | A planning agent posts a plan. If it touches no protected file, the issue moves to Todo by itself. |
+| Todo | A coding agent follows the plan and opens a pull request. |
 
-Issues labelled `manual` are not picked up by the agent. An explicit `@claude`
+If the plan touches a protected file, the issue stays in Backlog: move it to Todo
+to approve, or to Draft and back to Backlog to plan again. GitHub puts new issues
+in Backlog by default, so choose Draft if you are still writing.
+
+Issues labelled `manual` are skipped by both agents. An explicit `@claude`
 mention in a comment still works on them. See
-[decision 0006](docs/decisions/0006-start-agent-from-issue-status.md).
+[decision 0010](docs/decisions/0010-separate-planning-and-coding-agents.md).
 
 ## Development
 
