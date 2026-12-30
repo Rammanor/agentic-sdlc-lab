@@ -68,27 +68,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh pr merge ${{ github.event.pull_request.number }} --repo "$GITHUB_REPOSITORY" --auto --merge
 
-      # A merge made with the workflow's token leaves linked issues open, and
-      # starts no workflow that could close them. So wait for it here. A PR that
-      # is still waiting for the owner after 10 minutes is left alone.
+      # The script comes from main, not from the PR.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          sparse-checkout: scripts
+          persist-credentials: false
+
       - name: Close the linked issues once merged
         env:
           GH_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.pull_request.number }}
-        run: |
-          for _ in $(seq 60); do
-            state=$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json state --jq .state)
-            [ "$state" = OPEN ] || break
-            sleep 10
-          done
-          [ "$state" = MERGED ] || exit 0
-
-          issues=$(gh api graphql -F owner="${GITHUB_REPOSITORY%/*}" -F name="${GITHUB_REPOSITORY#*/}" -F pr="$PR" \
-            -f query='query($owner: String!, $name: String!, $pr: Int!) {
-              repository(owner: $owner, name: $name) { pullRequest(number: $pr) {
-                closingIssuesReferences(first: 10) { nodes { number state repository { nameWithOwner } } } } } }' \
-            --jq '.data.repository.pullRequest.closingIssuesReferences.nodes[]
-              | select(.state == "OPEN" and .repository.nameWithOwner == env.GITHUB_REPOSITORY) | .number')
-          for issue in $issues; do
-            gh issue close "$issue" --repo "$GITHUB_REPOSITORY" --comment "Closed by #$PR."
-          done
+        run: scripts/close_linked_issues.sh ${{ github.event.pull_request.number }}
