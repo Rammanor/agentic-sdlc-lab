@@ -1,13 +1,15 @@
 import logging
 import os
+import re
 import sys
+import unicodedata
 from collections.abc import Awaitable, Callable
 from contextlib import asynccontextmanager
 from datetime import datetime
 from typing import Annotated, Any
 
 from fastapi import FastAPI, HTTPException, Path, Request, Response
-from pydantic import BaseModel, StringConstraints
+from pydantic import AfterValidator, BaseModel, StringConstraints
 
 from app import db
 
@@ -51,9 +53,31 @@ TaskId = Annotated[str, Path(pattern=r"^[1-9][0-9]{0,18}$")]
 INVALID_ID: dict[int | str, dict[str, Any]] = {422: {"description": "Invalid task id"}}
 
 
+# Control and format characters, spaces, and line and paragraph separators.
+INVISIBLE_CATEGORIES = {"Cc", "Cf", "Zs", "Zl", "Zp"}
+
+# Characters that show nothing although their category suggests otherwise:
+# grapheme joiner, Hangul fillers, Khmer inherent vowels, variation selectors
+# and the blank Braille pattern.
+OTHER_INVISIBLE = re.compile(
+    "[\u034f\u115f\u1160\u17b4\u17b5\u180b-\u180d\u180f\u2800\u3164"
+    "\ufe00-\ufe0f\uffa0\U000e0100-\U000e01ef]"
+)
+
+
+def require_visible_character(text: str) -> str:
+    """Return the text unchanged, or raise ValueError if it would look blank."""
+    rest = OTHER_INVISIBLE.sub("", text)
+    if all(unicodedata.category(char) in INVISIBLE_CATEGORIES for char in rest):
+        raise ValueError("Title must contain a visible character")
+    return text
+
+
 class NewTask(BaseModel):
     title: Annotated[
-        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)
+        str,
+        StringConstraints(strip_whitespace=True, min_length=1, max_length=200),
+        AfterValidator(require_visible_character),
     ]
     description: (
         Annotated[str, StringConstraints(strip_whitespace=True, max_length=1000)] | None
