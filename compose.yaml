@@ -10,6 +10,9 @@ services:
       - "127.0.0.1:8000:8000"
     environment:
       TASKS_DB: /data/tasks.db
+      # Empty turns error reporting off. Set both in .env; see the README.
+      ERROR_REPORT_TOKEN: ${ERROR_REPORT_TOKEN:-}
+      ERROR_REPORT_REPO: ${ERROR_REPORT_REPO:-}
     volumes:
       - tasks-data:/data
     restart: unless-stopped

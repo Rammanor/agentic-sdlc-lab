@@ -12,6 +12,7 @@ from fastapi import FastAPI, HTTPException, Path, Request, Response
 from pydantic import AfterValidator, BaseModel, StringConstraints
 
 from app import db
+from app.reports import reporter
 
 
 @asynccontextmanager
@@ -37,8 +38,11 @@ async def log_requests(
 ) -> Response:
     try:
         response = await call_next(request)
-    except Exception:
+    except Exception as error:
         access_log.exception("%s %s 500", request.method, request.url.path)
+        # The template, such as /tasks/{task_id}: the real path must stay private.
+        route = getattr(request.scope.get("route"), "path", None)
+        reporter.report(error, request.method, route)
         raise
     access_log.info("%s %s %d", request.method, request.url.path, response.status_code)
     return response
