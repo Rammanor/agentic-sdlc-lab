@@ -60,6 +60,8 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
+      # Without this, the merge leaves the PR's linked issue open.
+      issues: write
     steps:
       - name: Switch auto-merge on
         env:
