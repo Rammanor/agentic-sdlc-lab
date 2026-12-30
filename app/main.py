@@ -64,12 +64,6 @@ class Task(BaseModel):
     created_at: datetime
 
 
-class Health(BaseModel):
-    status: str
-    version: str
-    task_count: int
-
-
 @app.post("/tasks", status_code=201)
 def add_task(new_task: NewTask) -> Task:
     return Task.model_validate(db.add_task(new_task.title))
@@ -105,12 +99,7 @@ def delete_task(task_id: TaskId) -> None:
     "/health",
     responses={503: {"description": "The database cannot be read"}},
 )
-def health() -> Health:
-    task_count = db.count_tasks()
-    if task_count is None:
+def health() -> dict[str, str]:
+    if not db.check():
         raise HTTPException(status_code=503, detail="Database unavailable")
-    return Health(
-        status="ok",
-        version=os.environ.get("APP_VERSION", "dev"),
-        task_count=task_count,
-    )
+    return {"status": "ok", "version": os.environ.get("APP_VERSION", "dev")}
