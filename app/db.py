@@ -22,17 +22,23 @@ def create_table() -> None:
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 title TEXT NOT NULL,
                 completed INTEGER NOT NULL DEFAULT 0,
-                created_at TEXT NOT NULL
+                created_at TEXT NOT NULL,
+                description TEXT
             )
             """
         )
+        # Databases created before descriptions were added lack the column.
+        columns = connection.execute("PRAGMA table_info(tasks)").fetchall()
+        if "description" not in [column["name"] for column in columns]:
+            connection.execute("ALTER TABLE tasks ADD COLUMN description TEXT")
 
 
-def add_task(title: str) -> dict:
+def add_task(title: str, description: str | None) -> dict:
     with connect() as connection:
         row = connection.execute(
-            "INSERT INTO tasks (title, created_at) VALUES (?, ?) RETURNING *",
-            (title, datetime.now(UTC).isoformat()),
+            "INSERT INTO tasks (title, description, created_at)"
+            " VALUES (?, ?, ?) RETURNING *",
+            (title, description, datetime.now(UTC).isoformat()),
         ).fetchone()
     return dict(row)
 

@@ -1,3 +1,5 @@
+import sqlite3
+from contextlib import closing
 from datetime import datetime, timedelta
 
 import pytest
@@ -22,7 +24,7 @@ def test_add_returns_the_new_task(client):
 
     assert response.status_code == 201
     task = response.json()
-    assert task.keys() == {"id", "title", "completed", "created_at"}
+    assert task.keys() == {"id", "title", "description", "completed", "created_at"}
     assert isinstance(task["id"], int)
     assert task["title"] == "Buy milk"
     assert task["completed"] is False
@@ -236,3 +238,92 @@ def test_health_reports_the_running_version(client, monkeypatch, env, version):
     response = client.get("/health")
 
     assert response.json() == {"status": "ok", "version": version}
+
+
+def test_description_is_saved_and_returned(client):
+    body = {"title": "Buy milk", "description": "Two litres\nSemi-skimmed"}
+
+    response = client.post("/tasks", json=body)
+
+    assert response.status_code == 201
+    task = response.json()
+    assert task["description"] == "Two litres\nSemi-skimmed"
+    assert client.get("/tasks").json() == [task]
+    completed = client.post(f"/tasks/{task['id']}/complete").json()
+    assert completed == {**task, "completed": True}
+
+
+def test_description_is_trimmed(client):
+    body = {"title": "Buy milk", "description": "  Two litres \n"}
+
+    response = client.post("/tasks", json=body)
+
+    assert response.json()["description"] == "Two litres"
+
+
+@pytest.mark.parametrize(
+    "extra", [{}, {"description": None}, {"description": ""}, {"description": " \n "}]
+)
+def test_missing_or_blank_description_is_null(client, extra):
+    response = client.post("/tasks", json={"title": "Buy milk", **extra})
+
+    assert response.status_code == 201
+    assert response.json()["description"] is None
+
+
+@pytest.mark.parametrize("description", ["a" * 1000, "  " + "a" * 1000 + "  "])
+def test_description_length_limit_is_accepted(client, description):
+    body = {"title": "Buy milk", "description": description}
+
+    response = client.post("/tasks", json=body)
+
+    assert response.status_code == 201
+    assert response.json()["description"] == "a" * 1000
+
+
+@pytest.mark.parametrize("description", ["a" * 1001, 123])
+def test_invalid_description_is_rejected_and_not_saved(client, description):
+    body = {"title": "Buy milk", "description": description}
+
+    response = client.post("/tasks", json=body)
+
+    assert response.status_code == 422
+    assert client.get("/tasks").json() == []
+
+
+def test_add_documents_the_422_response(client):
+    schema = client.get("/openapi.json").json()
+
+    response = schema["paths"]["/tasks"]["post"]["responses"]["422"]
+    assert response["description"] == "Invalid title or description"
+
+
+def test_database_without_descriptions_is_upgraded(tmp_path):
+    # The tasks table as it was created before descriptions were added.
+    with closing(sqlite3.connect(tmp_path / "tasks.db")) as connection, connection:
+        connection.execute(
+            """
+            CREATE TABLE tasks (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                title TEXT NOT NULL,
+                completed INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL
+            )
+            """
+        )
+        connection.execute(
+            "INSERT INTO tasks (title, created_at) VALUES (?, ?)",
+            ("Old", "2026-12-29T10:00:00+00:00"),
+        )
+
+    with TestClient(app) as client:
+        old = client.get("/tasks").json()[0]
+        new = client.post("/tasks", json={"title": "New", "description": "Text"}).json()
+
+    assert old["title"] == "Old"
+    assert old["description"] is None
+    assert new["description"] == "Text"
+
+    # Starting again must not try to add the column twice.
+    with TestClient(app) as client:
+        assert client.get("/tasks").json() == [old, new]
