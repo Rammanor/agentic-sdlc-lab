@@ -66,11 +66,11 @@ def delete_task(task_id: int) -> bool:
     return cursor.rowcount > 0
 
 
-def check() -> bool:
-    """Return True if the database can be opened and read."""
+def count_tasks() -> int | None:
+    """Count all tasks, or return None if the database cannot be read."""
     try:
         with connect() as connection:
-            connection.execute("SELECT count(*) FROM sqlite_master").fetchone()
+            row = connection.execute("SELECT count(*) FROM tasks").fetchone()
     except sqlite3.Error:
-        return False
-    return True
+        return None
+    return row[0]

@@ -235,4 +235,20 @@ def test_health_reports_the_running_version(client, monkeypatch, env, version):
 
     response = client.get("/health")
 
-    assert response.json() == {"status": "ok", "version": version}
+    assert response.json() == {"status": "ok", "version": version, "task_count": 0}
+
+
+def test_health_counts_open_and_completed_tasks(client):
+    first = client.post("/tasks", json={"title": "First"}).json()
+    client.post("/tasks", json={"title": "Second"})
+    client.post(f"/tasks/{first['id']}/complete")
+
+    assert client.get("/health").json()["task_count"] == 2
+
+
+def test_health_does_not_count_deleted_tasks(client):
+    first = client.post("/tasks", json={"title": "First"}).json()
+    client.post("/tasks", json={"title": "Second"})
+    client.delete(f"/tasks/{first['id']}")
+
+    assert client.get("/health").json()["task_count"] == 1
