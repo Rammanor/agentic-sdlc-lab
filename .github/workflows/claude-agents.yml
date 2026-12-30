@@ -1,0 +1,191 @@
+name: Claude agents
+
+# Draft: nothing runs. Backlog: an agent plans. Todo: an agent implements.
+on:
+  issues:
+    types: [status_changed]
+
+jobs:
+  plan:
+    # 2 is the id of the Backlog status. Draft may share its category, so the
+    # category is not enough. The manual label opts out.
+    if: >-
+      github.event.status.id == 2 &&
+      github.event.issue.state == 'open' &&
+      !contains(github.event.issue.labels.*.name, 'manual')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: claude-plan-${{ github.event.issue.number }}
+    permissions:
+      contents: read
+      issues: write
+      id-token: write
+    env:
+      ISSUE: ${{ github.event.issue.number }}
+    outputs:
+      safe: ${{ steps.gate.outputs.safe }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      # The project's Stop hook runs scripts/check.sh, which needs these.
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
+          python-version: "3.12"
+      - run: uv sync --locked
+
+      - name: Note the start time
+        run: echo "STARTED=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
+
+      - name: Plan with Claude
+        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: |
+            Plan issue #${{ github.event.issue.number }} in ${{ github.repository }}. Do not implement it.
+            Read it with `gh issue view ${{ github.event.issue.number }} --comments`, then read CLAUDE.md
+            and the code it concerns.
+
+            Post one comment with `gh issue comment ${{ github.event.issue.number }}`. A smaller model
+            will follow it, so leave no design decision open: the behaviour wanted,
+            what to change in each file, the tests to write first, and the edge cases.
+            End it with every file to be created, changed or deleted, one full path
+            per line, in exactly this form:
+
+            <!-- plan-files -->
+            - app/main.py
+            - tests/test_tasks.py
+            <!-- /plan-files -->
+
+            If the issue is too unclear to plan, post your questions instead, without
+            the file list.
+          claude_args: |
+            --model claude-opus-5-6
+            --effort medium
+            --max-turns 30
+            --allowedTools "Read,Glob,Grep,Bash(gh issue view ${{ github.event.issue.number }}:*),Bash(gh issue comment ${{ github.event.issue.number }}:*)"
+            --disallowedTools "Edit,Write,NotebookEdit"
+
+      - name: Move to Todo if no protected file is planned
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          body=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$ISSUE/comments" |
+            jq -rs 'add | map(select(.user.login == "claude[bot]" and .created_at >= env.STARTED)) | last | .body // ""')
+          status=$(gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE" --jq .status.id)
+          if [ "$status" != 2 ]; then
+            echo "The issue left Backlog while being planned."
+          elif printf '%s' "$body" | python3 -I scripts/plan_gate.py; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/$ISSUE" -f status="Todo" --silent
+            echo "safe=true" >> "$GITHUB_OUTPUT"
+          else
+            gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" --body "Waiting for you: the plan touches a protected file, or has no readable file list. Move the issue to Todo to approve the plan, or to Draft and back to Backlog to plan again."
+          fi
+
+      - name: Report a failed run
+        if: failure() || cancelled()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" --body "The planning run did not finish. See $RUN_URL"
+
+  code:
+    needs: plan
+    # Either the planner just moved the issue to Todo (a move made with the
+    # workflow's token starts no new run), or a person did, approving the plan.
+    if: >-
+      !cancelled() &&
+      (needs.plan.outputs.safe == 'true' || github.event.status.category == 'planned') &&
+      github.event.issue.state == 'open' &&
+      !contains(github.event.issue.labels.*.name, 'manual')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency:
+      group: claude-code-${{ github.event.issue.number }}
+    permissions:
+      contents: read
+      issues: write
+      id-token: write
+    env:
+      ISSUE: ${{ github.event.issue.number }}
+    steps:
+      - name: Find the plan
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          body=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$ISSUE/comments" |
+            jq -rs 'add | map(select(.user.login == "claude[bot]" and (.body | contains("<!-- plan-files -->")))) | last | .body // ""')
+          if [ -z "$body" ]; then
+            gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" --body "There is no plan yet, so nothing was implemented. Move the issue to Backlog to have one written."
+            exit 0
+          fi
+          delimiter="plan-$(openssl rand -hex 16)"
+          {
+            echo "body<<$delimiter"
+            printf '%s\n' "$body"
+            echo "$delimiter"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Checkout repository
+        if: steps.plan.outputs.body
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      # The project's Stop hook runs scripts/check.sh, which needs these.
+      - if: steps.plan.outputs.body
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
+          python-version: "3.12"
+      - if: steps.plan.outputs.body
+        run: uv sync --locked
+
+      - name: Mark the issue as in progress
+        if: steps.plan.outputs.body
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/$ISSUE" -f status="In progress" --silent
+
+      - name: Implement with Claude
+        if: steps.plan.outputs.body
+        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: |
+            Implement issue #${{ github.event.issue.number }} in ${{ github.repository }} by following the
+            plan below, which is already approved. Read the issue with
+            `gh issue view ${{ github.event.issue.number }} --comments`: what the owner wrote after the
+            plan overrides it.
+
+            Create a branch named claude/issue-${{ github.event.issue.number }}-<short-name>, write the
+            failing tests, implement, run scripts/check.sh until it passes, commit,
+            push and open a pull request to main whose body says Closes #${{ github.event.issue.number }}.
+            Change only the files the plan lists. If the plan does not fit the code,
+            or you need another file, comment on the issue saying why and stop.
+            Never merge or approve a pull request.
+
+            The plan:
+
+            ${{ steps.plan.outputs.body }}
+          claude_args: |
+            --model claude-sonnet-5-6
+            --effort medium
+            --max-turns 40
+            --allowedTools "Edit,Write,Bash(gh issue view ${{ github.event.issue.number }}:*),Bash(gh issue comment ${{ github.event.issue.number }}:*),Bash(git status:*),Bash(git diff:*),Bash(git switch:*),Bash(git add:*),Bash(git rm:*),Bash(git commit:*),Bash(git push origin claude/:*),Bash(git push -u origin claude/:*),Bash(scripts/check.sh),Bash(uv run ruff format:*),Bash(gh pr create:*),Bash(gh pr list:*)"
+            --disallowedTools "Bash(gh pr merge:*)"
+
+      - name: Report a failed run
+        if: failure() || cancelled()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" --body "The coding run did not finish. See $RUN_URL"
