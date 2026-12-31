@@ -14,6 +14,18 @@ To roll back, deploy the previous tag: `scripts/deploy.sh <previous tag>`.
 Tasks stay in the `tasks-data` volume across releases. `docker compose down -v`
 deletes that volume and every task.
 
+## Moving from the old name
+
+Releases up to `v0.3.0` ran under the project name `agentic-sdlc-lab`. Before
+the first deploy as `ai-lab`, stop the old containers, which hold port 8000:
+
+```sh
+sudo docker compose --project-name agentic-sdlc-lab down    # no -v: that deletes its data
+```
+
+Tasks start empty under the new name. The old ones stay in the
+`agentic-sdlc-lab_tasks-data` volume.
+
 ## Error reporting
 
 When the app hits an unexpected error (a 500), it can file a GitHub issue with
