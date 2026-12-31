@@ -57,7 +57,7 @@ def test_deploys_the_tagged_files_not_the_working_folder(repo):
     assert result.returncode == 0, result.stderr
     args = (repo.parent / "args").read_text()
     assert "APP_VERSION=v1.0.0" in args
-    assert "--project-name agentic-sdlc-lab" in args
+    assert "--project-name ai-lab" in args
     assert (repo.parent / "compose").read_text() == "released\n"
 
 
