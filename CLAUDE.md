@@ -1,6 +1,7 @@
-# Agentic SDLC Lab
+# AI Lab
 
-Learning project: the user is practising an agentic SDLC. See README.md for stages.
+Learning project: experiments with AI features, built through an agentic SDLC.
+See README.md for the experiments and docs/pipeline.md for how changes land.
 Explain the reason for each process step briefly as you go.
 
 ## Stack

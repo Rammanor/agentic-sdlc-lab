@@ -1,6 +1,6 @@
 services:
   app:
-    image: agentic-sdlc-lab:${APP_VERSION:-dev}
+    image: ai-lab:${APP_VERSION:-dev}
     build:
       context: .
       args:

@@ -23,7 +23,7 @@ if [ -f .env ]; then
 fi
 
 # A fixed project name keeps every release on the same data volume.
-sudo env APP_VERSION="$tag" docker compose --project-name agentic-sdlc-lab \
+sudo env APP_VERSION="$tag" docker compose --project-name ai-lab \
   "${env_file[@]}" -f "$release/compose.yaml" up --detach --build --wait
 
 echo "Deployed $tag"
