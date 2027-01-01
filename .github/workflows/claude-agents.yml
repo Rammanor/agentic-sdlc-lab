@@ -52,8 +52,13 @@ jobs:
             and the code it concerns.
 
             Post one comment with `gh issue comment ${{ github.event.issue.number }}`. A smaller model
-            will follow it, so leave no design decision open: the behaviour wanted,
-            what to change in each file, the tests to write first, and the edge cases.
+            will implement it and write the code, so decide what, not how it is typed:
+            the behaviour wanted and the design decisions, which files change and why,
+            the test cases to write first (given this, expect that), and the edge cases
+            and traps. Do not write function bodies or test code. Give a signature or
+            data shape only where its exact form is a decision. Be brief: no longer
+            than the change needs. You can read but not run code, so do not say you
+            ran or tried anything.
             End it with every file to be created, changed or deleted, one full path
             per line, in exactly this form:
 
