@@ -4,25 +4,56 @@ name: Claude agents
 on:
   issues:
     types: [status_changed]
+  # Used by scripts/blocked.py to start an issue that is no longer blocked.
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: Issue number
+        required: true
 
 jobs:
-  plan:
-    # 2 is the id of the Backlog status. Draft may share its category, so the
-    # category is not enough. The manual label opts out.
+  check:
+    # 2 is the id of the Backlog status, "planned" the category of Todo.
     if: >-
-      github.event.status.id == 2 &&
-      github.event.issue.state == 'open' &&
-      !contains(github.event.issue.labels.*.name, 'manual')
+      github.event_name == 'workflow_dispatch' ||
+      github.event.status.id == 2 ||
+      github.event.status.category == 'planned'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    env:
+      ISSUE: ${{ inputs.issue || github.event.issue.number }}
+    outputs:
+      action: ${{ steps.gate.outputs.action }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          sparse-checkout: scripts
+          persist-credentials: false
+
+      # Skips drafts, manual and closed issues, and holds blocked ones.
+      - name: Decide what to do
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          action=$(python3 -I scripts/blocked.py gate "$ISSUE")
+          echo "action=$action" >> "$GITHUB_OUTPUT"
+
+  plan:
+    needs: check
+    if: needs.check.outputs.action == 'plan'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     concurrency:
-      group: claude-plan-${{ github.event.issue.number }}
+      group: claude-plan-${{ inputs.issue || github.event.issue.number }}
     permissions:
       contents: read
       issues: write
       id-token: write
     env:
-      ISSUE: ${{ github.event.issue.number }}
+      ISSUE: ${{ inputs.issue || github.event.issue.number }}
     outputs:
       safe: ${{ steps.gate.outputs.safe }}
     steps:
@@ -46,12 +77,13 @@ jobs:
         uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          allowed_bots: "github-actions"
           prompt: |
-            Plan issue #${{ github.event.issue.number }} in ${{ github.repository }}. Do not implement it.
-            Read it with `gh issue view ${{ github.event.issue.number }} --comments`, then read CLAUDE.md
+            Plan issue #${{ inputs.issue || github.event.issue.number }} in ${{ github.repository }}. Do not implement it.
+            Read it with `gh issue view ${{ inputs.issue || github.event.issue.number }} --comments`, then read CLAUDE.md
             and the code it concerns.
 
-            Post one comment with `gh issue comment ${{ github.event.issue.number }}`. A smaller model
+            Post one comment with `gh issue comment ${{ inputs.issue || github.event.issue.number }}`. A smaller model
             will implement it and write the code, so decide what, not how it is typed:
             the behaviour wanted and the design decisions, which files change and why,
             the test cases to write first (given this, expect that), and the edge cases
@@ -73,7 +105,7 @@ jobs:
             --model claude-opus-5-6
             --effort medium
             --max-turns 30
-            --allowedTools "Read,Glob,Grep,Bash(gh issue view ${{ github.event.issue.number }}:*),Bash(gh issue comment ${{ github.event.issue.number }}:*)"
+            --allowedTools "Read,Glob,Grep,Bash(gh issue view ${{ inputs.issue || github.event.issue.number }}:*),Bash(gh issue comment ${{ inputs.issue || github.event.issue.number }}:*)"
             --disallowedTools "Edit,Write,NotebookEdit"
 
       - name: Move to Todo if no protected file is planned
@@ -101,24 +133,23 @@ jobs:
         run: gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" --body "The planning run did not finish. See $RUN_URL"
 
   code:
-    needs: plan
+    needs: [check, plan]
     # Either the planner just moved the issue to Todo (a move made with the
-    # workflow's token starts no new run), or a person did, approving the plan.
+    # workflow's token starts no new run), or it was already there, which means
+    # a person approved the plan.
     if: >-
       !cancelled() &&
-      (needs.plan.outputs.safe == 'true' || github.event.status.category == 'planned') &&
-      github.event.issue.state == 'open' &&
-      !contains(github.event.issue.labels.*.name, 'manual')
+      (needs.plan.outputs.safe == 'true' || needs.check.outputs.action == 'code')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     concurrency:
-      group: claude-code-${{ github.event.issue.number }}
+      group: claude-code-${{ inputs.issue || github.event.issue.number }}
     permissions:
       contents: read
       issues: write
       id-token: write
     env:
-      ISSUE: ${{ github.event.issue.number }}
+      ISSUE: ${{ inputs.issue || github.event.issue.number }}
     steps:
       - name: Find the plan
         id: plan
@@ -165,15 +196,16 @@ jobs:
         uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          allowed_bots: "github-actions"
           prompt: |
-            Implement issue #${{ github.event.issue.number }} in ${{ github.repository }} by following the
+            Implement issue #${{ inputs.issue || github.event.issue.number }} in ${{ github.repository }} by following the
             plan below, which is already approved. Read the issue with
-            `gh issue view ${{ github.event.issue.number }} --comments`: what the owner wrote after the
+            `gh issue view ${{ inputs.issue || github.event.issue.number }} --comments`: what the owner wrote after the
             plan overrides it.
 
-            Create a branch named claude/issue-${{ github.event.issue.number }}-<short-name>, write the
+            Create a branch named claude/issue-${{ inputs.issue || github.event.issue.number }}-<short-name>, write the
             failing tests, implement, run scripts/check.sh until it passes, commit,
-            push and open a pull request to main whose body says Closes #${{ github.event.issue.number }}.
+            push and open a pull request to main whose body says Closes #${{ inputs.issue || github.event.issue.number }}.
             Change only the files the plan lists. If the plan does not fit the code,
             or you need another file, comment on the issue saying why and stop.
             Never merge or approve a pull request.
@@ -185,7 +217,7 @@ jobs:
             --model claude-sonnet-5-6
             --effort medium
             --max-turns 40
-            --allowedTools "Edit,Write,Bash(gh issue view ${{ github.event.issue.number }}:*),Bash(gh issue comment ${{ github.event.issue.number }}:*),Bash(git status:*),Bash(git diff:*),Bash(git switch:*),Bash(git add:*),Bash(git rm:*),Bash(git commit:*),Bash(git push origin claude/:*),Bash(git push -u origin claude/:*),Bash(scripts/check.sh),Bash(uv run ruff format:*),Bash(gh pr create:*),Bash(gh pr list:*)"
+            --allowedTools "Edit,Write,Bash(gh issue view ${{ inputs.issue || github.event.issue.number }}:*),Bash(gh issue comment ${{ inputs.issue || github.event.issue.number }}:*),Bash(git status:*),Bash(git diff:*),Bash(git switch:*),Bash(git add:*),Bash(git rm:*),Bash(git commit:*),Bash(git push origin claude/:*),Bash(git push -u origin claude/:*),Bash(scripts/check.sh),Bash(uv run ruff format:*),Bash(gh pr create:*),Bash(gh pr list:*)"
             --disallowedTools "Bash(gh pr merge:*)"
 
       - name: Report a failed run
