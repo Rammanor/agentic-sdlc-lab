@@ -62,6 +62,8 @@ jobs:
       contents: write
       pull-requests: write
       issues: write
+      # To start an issue that a closed one was blocking.
+      actions: write
     steps:
       - name: Switch auto-merge on
         env:

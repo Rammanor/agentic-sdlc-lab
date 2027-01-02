@@ -27,6 +27,14 @@ A review agent reads each pull request. One opened by an agent merges by itself
 once `check` passes, every review thread is resolved and, for protected files,
 you have approved. Its linked issue is then closed.
 
+## Blocked issues
+
+Add a blocker in the issue's sidebar under Relationships. A blocked issue in
+Backlog or Todo waits, and starts by itself when every blocker is closed as
+completed. A blocker closed as not planned releases nothing: remove the link to
+go ahead. Draft issues are never started. See
+[decision 0015](decisions/0015-blocked-issues.md).
+
 ## Agents
 
 | Job | Model | Workflow |
